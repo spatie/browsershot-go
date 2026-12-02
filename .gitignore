@@ -4,3 +4,5 @@ __pycache__/
 go.work
 go.work.sum
 coverage.out
+node_modules/
+package-lock.json

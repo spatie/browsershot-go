@@ -1,6 +1,6 @@
 ---
 title: v1
-slogan: {{description_quoted}}
-githubUrl: https://github.com/{{owner}}/{{repository}}
+slogan: "Convert a webpage to an image or PDF using headless Chrome"
+githubUrl: https://github.com/spatie/browsershot-go
 branch: main
 ---

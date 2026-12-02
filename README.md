@@ -1,14 +1,14 @@
-# {{description}}
+# Convert a webpage to an image or PDF using headless Chrome
 
-[![Latest version](https://img.shields.io/github/v/release/{{owner}}/{{repository}}?style=flat-square)](https://github.com/{{owner}}/{{repository}}/releases)
-[![Tests](https://img.shields.io/github/actions/workflow/status/{{owner}}/{{repository}}/ci.yml?branch=main&style=flat-square)](https://github.com/{{owner}}/{{repository}}/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/{{owner}}/{{repository}}.svg)](https://pkg.go.dev/github.com/{{owner}}/{{repository}})
+[![Latest version](https://img.shields.io/github/v/release/spatie/browsershot-go?style=flat-square)](https://github.com/spatie/browsershot-go/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/spatie/browsershot-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/browsershot-go/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/spatie/browsershot-go.svg)](https://pkg.go.dev/github.com/spatie/browsershot-go)
 
-{{description}}
+Browsershot converts URLs and HTML to PNG, JPEG, WebP, PDF or rendered HTML. Puppeteer controls headless Chrome behind the scenes. This is the Go port of [spatie/browsershot](https://github.com/spatie/browsershot).
 
 ## Support us
 
-[<img src="https://spatie.be/github-ad-image/{{repository}}.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/{{repository}})
+[<img src="https://spatie.be/github-ad-image/browsershot-go.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/browsershot-go)
 
 We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
 
@@ -16,29 +16,48 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27 or newer. After the first release:
+Requires Go 1.27+, Node 22.12+, Puppeteer 23+ and Chrome.
 
 ```sh
-go get github.com/{{owner}}/{{repository}}@v0.1.0
+go get github.com/spatie/browsershot-go@v0.1.0
+npm install puppeteer
 ```
 
-During development, use `go work init . ../{{repository}}` from a neighboring application instead of committing a local `replace` directive.
+See [requirements](docs/requirements.md) for custom Node, module and Chrome paths. No PHP runtime is needed.
 
 ## Usage
 
 ```go
-import "github.com/{{owner}}/{{repository}}"
+import (
+    "context"
+    "github.com/spatie/browsershot-go"
+)
 
-greeting := {{package_name}}.Greet("Freek")
+err := browsershot.URL("https://example.com").
+    WindowSize(1440, 900).
+    FullPage().
+    Save(context.Background(), "example.png")
+if err != nil {
+    return err
+}
 ```
 
-See the [documentation](https://spatie.be/docs/{{repository}}/v1/introduction).
+Use `HTML("<h1>Hello world</h1>").Format("A4").SavePDF(ctx, "example.pdf")` for a PDF. `Screenshot(ctx)` and `PDF(ctx)` return bytes. `Evaluate(ctx, expression, &value)` decodes a JavaScript result into a Go value.
+
+Builders are mutable and not safe for concurrent use. Each output method opens a fresh page. Configure separate instances for concurrent work. Rendering accepts a context and waits use `time.Duration`. `SetOption` exposes Puppeteer options, `WithRunner` replaces browser execution, and `TransformImage` accepts custom image processing without a required image library.
+
+Only render trusted URLs and HTML. Local files are blocked for supplied HTML unless you call `AllowLocalFileAccess()`. This does not make Chrome a sandbox for untrusted input or prevent access to internal HTTP services.
+
+See the [documentation](https://spatie.be/docs/browsershot-go/v1/introduction).
 
 ## Testing
 
 ```sh
 go test -race ./...
+BROWSERSHOT_INTEGRATION=1 go test -race -count=1 ./...
 ```
+
+The integration suite launches Chrome. CI runs it on Linux, macOS and Windows. See [testing](docs/testing.md).
 
 ## Changelog
 
@@ -55,7 +74,7 @@ Please review [our security policy](SECURITY.md) on how to report security vulne
 ## Credits
 
 - [Freek Van der Herten](https://github.com/freekmurze)
-- [All Contributors](https://github.com/{{owner}}/{{repository}}/graphs/contributors)
+- [All Contributors](https://github.com/spatie/browsershot-go/graphs/contributors)
 
 ## License
 

@@ -30,6 +30,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm install --no-save puppeteer@25
       - name: Reject unconfigured templates
         run: test ! -f configure.py
       - name: Check release sequence
@@ -40,6 +44,8 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race ./...
+        env:
+          BROWSERSHOT_INTEGRATION: '1'
       - name: Require green CI for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
