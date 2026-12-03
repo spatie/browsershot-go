@@ -3,10 +3,13 @@ title: Sending POST requests
 weight: 14
 ---
 
-Requests use GET by default. Make the initial page request a POST with:
+By default, Browsershot will use a GET request to retrieve a page. You can use a POST request instead:
 
 ```go
-page := browsershot.URL("https://example.com").Post(map[string]string{"foo": "bar", "search": "café & tea"})
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        Post(map[string]string{"foo": "bar"}).Save(ctx, "example.png")
+}
 ```
 
-The content type is `application/x-www-form-urlencoded`. Pass unencoded fields. Browsershot encodes names and values, including reserved characters and Unicode. Resources remain GET requests and redirects follow Chrome's normal behavior. Navigation-specific headers are retained.
+Pass unencoded fields. Browsershot sends them as `application/x-www-form-urlencoded` data.

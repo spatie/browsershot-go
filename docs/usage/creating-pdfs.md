@@ -6,13 +6,17 @@ weight: 2
 Browsershot saves a PDF if the path passed to `Save` has a `pdf` extension:
 
 ```go
-err := browsershot.URL("https://example.com").Save(ctx, "example.pdf")
+func savePDF(ctx context.Context) error {
+    return browsershot.URL("https://example.com").Save(ctx, "example.pdf")
+}
 ```
 
 Alternatively, use `SavePDF` explicitly, or pass HTML:
 
 ```go
-err := browsershot.HTML("<h1>Hello world</h1>").SavePDF(ctx, "example.pdf")
+func saveHTML(ctx context.Context) error {
+    return browsershot.HTML("<h1>Hello world</h1>").SavePDF(ctx, "example.pdf")
+}
 ```
 
 `PDF(ctx)` returns PDF bytes and `Base64PDF(ctx)` returns their base64 representation.
@@ -28,7 +32,9 @@ Use `PaperSize(width, height)` with millimeters, or pass a custom unit as the th
 ## Using a predefined format
 
 ```go
-page := browsershot.URL("https://example.com").Format("A4")
+func a4PDF(ctx context.Context) error {
+    return browsershot.URL("https://example.com").Format("A4").SavePDF(ctx, "example.pdf")
+}
 ```
 
 Chrome supports Letter, Legal, Tabloid, Ledger and A0 through A6. A4 is 210 × 297 mm. Letter is 8.5 × 11 inches.
@@ -42,10 +48,12 @@ Chrome supports Letter, Legal, Tabloid, Ledger and A0 through A6. A4 is 210 × 2
 Chrome's header and footer are hidden by default. Enable them and provide HTML templates:
 
 ```go
-page := browsershot.HTML("<h1>Report</h1>").ShowBrowserHeaderAndFooter().
-    HeaderHTML(`<span class="title"></span>`).
-    FooterHTML(`<span class="pageNumber"></span> / <span class="totalPages"></span>`).
-    Margins(15, 10, 15, 10)
+func report(ctx context.Context) error {
+    return browsershot.HTML("<h1>Report</h1>").ShowBrowserHeaderAndFooter().
+        HeaderHTML(`<span class="title"></span>`).
+        FooterHTML(`<span class="pageNumber"></span> / <span class="totalPages"></span>`).
+        Margins(15, 10, 15, 10).SavePDF(ctx, "report.pdf")
+}
 ```
 
 Template classes `date`, `title`, `url`, `pageNumber` and `totalPages` receive printing values from Chrome. Use `HideHeader` or `HideFooter` to hide one template. Reserve enough space with margins.
@@ -77,7 +85,9 @@ Call `Landscape()` for landscape, or `Landscape(false)` for portrait.
 ## Output directly to the browser
 
 ```go
-pdf, err := browsershot.HTML("<h1>Report</h1>").PDF(ctx)
+func pdfContents(ctx context.Context) ([]byte, error) {
+    return browsershot.HTML("<h1>Report</h1>").PDF(ctx)
+}
 ```
 
 Check the error, set the HTTP `Content-Type` to `application/pdf`, then write the bytes. Use `WaitUntilNetworkIdle`, `WaitForFunction`, `WaitForSelector` or `Delay` for pages that need additional rendering time. Output methods take a context so requests and jobs can cancel browser work.

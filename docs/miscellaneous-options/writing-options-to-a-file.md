@@ -3,10 +3,12 @@ title: Writing options to a file
 weight: 25
 ---
 
-Large option payloads can exceed operating-system command-line limits. Write options to a temporary file instead:
+If your options are too large for the command line, you can write them to a temporary file instead:
 
 ```go
-page := browsershot.URL("https://example.com").WriteOptionsToFile()
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").WriteOptionsToFile().Save(ctx, "example.png")
+}
 ```
 
-The file is private to the current user and removed after execution, including on errors. `SetCustomTempPath` changes the directory used for temporary HTML, runner and option files.
+The temporary file is removed after execution.

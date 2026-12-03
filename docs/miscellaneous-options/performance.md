@@ -3,10 +3,13 @@ title: Performance
 weight: 13
 ---
 
-By default Browsershot captures requested URLs. Pages with many data URLs can consume additional memory. Disable capture with:
+By default, Browsershot captures requested addresses. When your HTML document contains many [data URLs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/Data_URLs), this can consume additional memory.
+
+You can disable this by calling `DisableCaptureURLs`:
 
 ```go
-page := browsershot.HTML("More data URLs exist in this document").DisableCaptureURLs()
+func screenshot(ctx context.Context) error {
+    return browsershot.HTML("More data URLs exist in this document").
+        DisableCaptureURLs().Save(ctx, "example.png")
+}
 ```
-
-`TriggeredRequests` then returns an empty collection. Other diagnostics remain enabled. `UserDataDir` can reuse browser caches, and remote Chrome can avoid launching a new browser for each output operation.

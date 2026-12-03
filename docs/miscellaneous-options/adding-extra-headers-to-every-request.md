@@ -3,9 +3,12 @@ title: Adding extra headers to every request
 weight: 1
 ---
 
-To add custom HTTP headers to the navigation and every resource that makes up the page, use `SetExtraHTTPHeaders`:
+You can add extra HTTP headers to every request using `SetExtraHTTPHeaders`:
 
 ```go
-page := browsershot.URL("https://example.com").
-    SetExtraHTTPHeaders(map[string]string{"X-Custom-Header": "value"})
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        SetExtraHTTPHeaders(map[string]string{"X-Custom-Header": "value"}).
+        Save(ctx, "example.png")
+}
 ```

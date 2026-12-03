@@ -3,10 +3,12 @@ title: Passing environment variables to the browser
 weight: 12
 ---
 
-Use `SetEnvironmentOptions` for variables that affect the Chrome process:
+You can pass environment variables to the browser using `SetEnvironmentOptions`:
 
 ```go
-page := browsershot.URL("https://example.com").SetEnvironmentOptions(map[string]string{"TZ": "Pacific/Auckland"})
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        SetEnvironmentOptions(map[string]string{"TZ": "Pacific/Auckland"}).
+        Save(ctx, "example.png")
+}
 ```
-
-Explicit values override inherited environment variables. `SetNodeEnv` configures the Node runner instead. Never put credentials in public debug output.

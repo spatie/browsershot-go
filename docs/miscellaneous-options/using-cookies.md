@@ -3,10 +3,21 @@ title: Using cookies
 weight: 22
 ---
 
-Add cookies for the target URL:
+You can add cookies to the request to the given URL:
 
 ```go
-page := browsershot.URL("https://example.com").UseCookies(map[string]string{"Cookie-Key": "Cookie-Value"})
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        UseCookies(map[string]string{"Cookie-Key": "Cookie-Value"}).Save(ctx, "example.png")
+}
 ```
 
-Specify a domain with the optional second argument, such as `UseCookies(cookies, "ui.example.com")`. Repeated calls append cookies. For supplied HTML, give an explicit domain. For advanced cookie attributes use `SetOption("cookies", value)` with Puppeteer's cookie objects.
+You can specify the domain to register cookies to with the optional second argument:
+
+```go
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        UseCookies(map[string]string{"Cookie-Key": "Cookie-Value"}, "ui.example.com").
+        Save(ctx, "example.png")
+}
+```

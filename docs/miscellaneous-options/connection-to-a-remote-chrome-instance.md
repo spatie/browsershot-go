@@ -3,12 +3,15 @@ title: Connection to a remote chromium/chrome instance
 weight: 6
 ---
 
-If a Chrome instance is running with `--remote-debugging-port`, connect with:
+If you have a remote Chrome instance running with `--remote-debugging-port`, you can connect to it using `SetRemoteInstance`:
 
 ```go
-page := browsershot.URL("https://example.com").SetRemoteInstance("1.2.3.4", 9222)
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        SetRemoteInstance("1.2.3.4", 9222).Save(ctx, "example.png")
+}
 ```
 
-If the instance cannot be reached, Browsershot falls back to launching Chrome locally. Call `ThrowOnRemoteConnectionError()` to prevent fallback. Check `errors.Is(err, browsershot.ErrRemoteConnection)` for connection failures.
+If the instance cannot be reached, Browsershot falls back to launching Chrome locally. Call `ThrowOnRemoteConnectionError()` to return an error instead.
 
-Use `SetWSEndpoint("ws://host:9222/devtools/browser/...")` for a WebSocket endpoint. The runner closes its own page and disconnects without closing the remote browser.
+You can also connect to a WebSocket endpoint using `SetWSEndpoint`.

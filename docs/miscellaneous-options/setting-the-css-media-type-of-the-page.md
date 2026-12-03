@@ -3,17 +3,22 @@ title: Setting the CSS media type of the page
 weight: 16
 ---
 
-PDFs use the print version of a page by default. To emulate screen media:
+Using `EmulateMedia` you can change the CSS media type of the page. The default is `screen`. When creating a PDF, `print` is used instead. Set `screen` to use the screen stylesheet in your PDF:
 
 ```go
-page := browsershot.URL("https://example.com").EmulateMedia("screen")
+func screenPDF(ctx context.Context) error {
+    return browsershot.URL("https://example.com").EmulateMedia("screen").
+        SavePDF(ctx, "example.pdf")
+}
 ```
 
 Use `"print"` for print media or an empty string to clear emulation. You can also emulate media features:
 
 ```go
-page := browsershot.URL("https://example.com").EmulateMediaFeatures([]map[string]string{
-    {"name": "prefers-color-scheme", "value": "dark"},
-    {"name": "prefers-reduced-motion", "value": "reduce"},
-})
+func darkScreenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").EmulateMediaFeatures([]map[string]string{
+        {"name": "prefers-color-scheme", "value": "dark"},
+        {"name": "prefers-reduced-motion", "value": "reduce"},
+    }).Save(ctx, "example.png")
+}
 ```

@@ -4,7 +4,7 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/spatie/browsershot-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/browsershot-go/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/spatie/browsershot-go.svg)](https://pkg.go.dev/github.com/spatie/browsershot-go)
 
-Browsershot converts URLs and HTML to PNG, JPEG, WebP, PDF or rendered HTML. Puppeteer controls headless Chrome behind the scenes. This is the Go port of [spatie/browsershot](https://github.com/spatie/browsershot).
+The package can convert a webpage to an image or PDF. The conversion is done behind the scenes by [Puppeteer](https://github.com/puppeteer/puppeteer), which controls a headless version of Google Chrome.
 
 ## Support us
 
@@ -42,8 +42,6 @@ func screenshot(ctx context.Context) error {
 ```
 
 Use `HTML("<h1>Hello world</h1>").Format("A4").SavePDF(ctx, "example.pdf")` for a PDF. `Screenshot(ctx)` and `PDF(ctx)` return bytes. `Evaluate(ctx, expression, &value)` decodes a JavaScript result into a Go value.
-
-Builders are mutable and not safe for concurrent use. Each output method opens a fresh page. Configure separate instances for concurrent work. Rendering accepts a context and waits use `time.Duration`. `SetOption` exposes Puppeteer options, `WithRunner` replaces browser execution, and `TransformImage` accepts custom image processing without a required image library.
 
 Only render trusted URLs and HTML. Local files are blocked for supplied HTML unless you call `AllowLocalFileAccess()`. This does not make Chrome a sandbox for untrusted input or prevent access to internal HTTP services.
 

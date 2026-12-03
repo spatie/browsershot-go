@@ -8,18 +8,20 @@ In all examples it is assumed that you imported `context` and `github.com/spatie
 Browsershot can read the HTML of a URL and convert it to a PDF:
 
 ```go
-err := browsershot.URL("https://example.com").Save(ctx, "example.pdf")
+func savePage(ctx context.Context) error {
+    return browsershot.URL("https://example.com").Save(ctx, "example.pdf")
+}
 ```
 
 Alternatively, use arbitrary HTML input:
 
 ```go
-err := browsershot.HTML("<h1>Hello world!</h1>").Save(ctx, "example.pdf")
+func saveHTML(ctx context.Context) error {
+    return browsershot.HTML("<h1>Hello world!</h1>").Save(ctx, "example.pdf")
+}
 ```
 
 Browsershot can produce [images](/docs/browsershot-go/v1/usage/creating-images), [PDFs](/docs/browsershot-go/v1/usage/creating-pdfs), and [HTML](/docs/browsershot-go/v1/usage/creating-html).
-
-Each output operation opens a fresh page. Options and interactions are reapplied. Diagnostic accessors reuse the last output, or render a page if there has not been an output yet. Builders are mutable and must not be shared between goroutines.
 
 ## Local file access
 
@@ -30,8 +32,10 @@ Blocked resources will not appear in the output. File URLs are blocked during re
 For trusted HTML that intentionally loads local assets, explicitly allow access:
 
 ```go
-err := browsershot.HTML(`<img src="file:///var/www/app/public/logo.png">`).
-    AllowLocalFileAccess().SavePDF(ctx, "example.pdf")
+func saveLocalAssets(ctx context.Context) error {
+    return browsershot.HTML(`<img src="file:///var/www/app/public/logo.png">`).
+        AllowLocalFileAccess().SavePDF(ctx, "example.pdf")
+}
 ```
 
 This applies to PDFs, screenshots and HTML evaluation. Restore the restriction with `AllowLocalFileAccess(false)`. Only enable this for HTML you trust. It permits access to any local file readable by Chrome, not just your public directory. It does not disable HTML validation checks or Chrome's own security restrictions.

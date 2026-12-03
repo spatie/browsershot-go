@@ -6,7 +6,9 @@ weight: 26
 To prevent Chrome from following HTTP redirects:
 
 ```go
-page := browsershot.URL("https://www.spatie.be").DisableRedirects()
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://www.spatie.be").DisableRedirects().Save(ctx, "example.png")
+}
 ```
 
-Aborting a redirect can cause navigation to return an error. This does not block every JavaScript-initiated navigation and is not a substitute for network isolation.
+Aborting a redirect can cause navigation to return an error.

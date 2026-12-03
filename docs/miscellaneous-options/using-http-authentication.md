@@ -6,5 +6,7 @@ weight: 23
 Provide credentials for HTTP authentication:
 
 ```go
-page := browsershot.URL("https://example.com").Authenticate("username", "password")
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").Authenticate("username", "password").Save(ctx, "example.png")
+}
 ```

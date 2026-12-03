@@ -6,7 +6,9 @@ weight: 2
 Here's the easiest way to create an image of a webpage:
 
 ```go
-err := browsershot.URL("https://example.com").Save(ctx, "example.png")
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").Save(ctx, "example.png")
+}
 ```
 
 ## Formatting the image
@@ -14,7 +16,10 @@ err := browsershot.URL("https://example.com").Save(ctx, "example.png")
 By default screenshots are PNG. Use JPEG with an optional quality, or WebP. The filename does not select the image format.
 
 ```go
-err := browsershot.URL("https://example.com").SetScreenshotType("jpeg", 90).Save(ctx, "example.jpg")
+func jpeg(ctx context.Context) error {
+    return browsershot.URL("https://example.com").SetScreenshotType("jpeg", 90).
+        Save(ctx, "example.jpg")
+}
 ```
 
 ## Sizing the image
@@ -22,7 +27,10 @@ err := browsershot.URL("https://example.com").SetScreenshotType("jpeg", 90).Save
 The default viewport is 800 × 600.
 
 ```go
-page := browsershot.URL("https://example.com").WindowSize(640, 480)
+func sizedScreenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").WindowSize(640, 480).
+        Save(ctx, "example.png")
+}
 ```
 
 Capture a portion with `Clip(x, y, width, height)`, or an element with `Select(".some-selector", 3)`. Index 3 selects the fourth match. The default index is zero.
@@ -30,27 +38,30 @@ Capture a portion with `Clip(x, y, width, height)`, or an element with `Select("
 ### Getting a screenshot as base64
 
 ```go
-data, err := browsershot.URL("https://example.com").Base64Screenshot(ctx)
+func base64Screenshot(ctx context.Context) (string, error) {
+    return browsershot.URL("https://example.com").Base64Screenshot(ctx)
+}
 ```
 
 ## Manipulating the image
 
-Use `TransformImage` for application-defined processing. It receives encoded bytes and must return encoded bytes. It applies to `Screenshot`, `Base64Screenshot` and saved screenshots, not PDFs. Multiple transforms run in registration order and stop on the first error.
+You can manipulate a screenshot using `TransformImage`. Pass a function that receives the image bytes and returns the processed image bytes:
 
 ```go
-page := browsershot.URL("https://example.com").TransformImage(
-    func(ctx context.Context, data []byte) ([]byte, error) {
-        return myImageProcessor(ctx, data)
-    },
-)
+func processedScreenshot(ctx context.Context, process func(context.Context, []byte) ([]byte, error)) error {
+    return browsershot.URL("https://example.com").TransformImage(process).
+        Save(ctx, "example.png")
+}
 ```
 
-No Go image-port dependency is required, and no internals are copied. Plug in your chosen released image library. PHP's dynamic image-method forwarding is replaced by this hook.
+Use your preferred Go image library in this function. This replaces PHP's image-method forwarding.
 
 ## Taking a full page screenshot
 
 ```go
-page := browsershot.URL("https://example.com").FullPage()
+func fullPage(ctx context.Context) error {
+    return browsershot.URL("https://example.com").FullPage().Save(ctx, "example.png")
+}
 ```
 
 ## Setting the device scale
@@ -59,10 +70,13 @@ page := browsershot.URL("https://example.com").FullPage()
 
 ## Mobile emulation
 
-Use `Mobile()` and `Touch()` with a mobile user agent. Pass `false` to disable either option.
+You can emulate a mobile view with `Mobile` and `Touch`. `Mobile` takes the page's viewport meta tag into account, and `Touch` enables touch emulation. Combine these with `UserAgent` to take a mobile screenshot:
 
 ```go
-page := browsershot.URL("https://example.com").UserAgent("My Mobile Browser 1.0").Mobile().Touch()
+func mobileScreenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").UserAgent("My Mobile Browser 1.0").
+        Mobile().Touch().Save(ctx, "example.png")
+}
 ```
 
 ## Device emulation
@@ -108,7 +122,10 @@ page := browsershot.URL("https://example.com").UserAgent("My Mobile Browser 1.0"
 ## Waiting for a selector
 
 ```go
-page := browsershot.URL("https://example.com").WaitForSelector("#ready", map[string]any{"visible": true})
+func readyScreenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        WaitForSelector("#ready", map[string]any{"visible": true}).Save(ctx, "example.png")
+}
 ```
 
 ## Adding JS

@@ -6,9 +6,14 @@ weight: 9
 To get Chrome's console output, call `ConsoleMessages`:
 
 ```go
-messages, err := browsershot.URL("https://example.com").ConsoleMessages(ctx)
+func consoleMessages(ctx context.Context) error {
+    messages, err := browsershot.URL("https://example.com").ConsoleMessages(ctx)
+    if err != nil {
+        return err
+    }
+    fmt.Println(messages)
+    return nil
+}
 ```
 
-Each `ConsoleMessage` contains `Type`, `Message`, `Location` and `StackTrace`. Location and stack trace retain Puppeteer's JSON. These accessors reuse the last render, so calling them after `Screenshot` or `PDF` does not open another page.
-
-`PageErrors(ctx)` returns uncaught JavaScript exceptions with `Name` and `Message`. `Output()` returns all diagnostics, including those collected during a failed render.
+Each console message contains its `Type`, `Message`, `Location` and `StackTrace`.

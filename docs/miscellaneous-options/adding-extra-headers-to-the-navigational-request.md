@@ -3,11 +3,14 @@ title: Adding extra headers to the navigational request
 weight: 2
 ---
 
-To add custom HTTP headers only to navigational requests, use `SetExtraNavigationHTTPHeaders`:
+You can add extra HTTP headers to the navigational request using `SetExtraNavigationHTTPHeaders`:
 
 ```go
-page := browsershot.URL("https://example.com").
-    SetExtraNavigationHTTPHeaders(map[string]string{"X-Custom-Header": "value"})
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        SetExtraNavigationHTTPHeaders(map[string]string{"X-Custom-Header": "value"}).
+        Save(ctx, "example.png")
+}
 ```
 
-These headers are not added to external resources that make up the page. They also apply to the initial POST navigation.
+These headers will not be added to the requests for external resources that make up the page.

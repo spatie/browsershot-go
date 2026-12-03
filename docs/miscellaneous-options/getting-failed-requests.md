@@ -6,7 +6,14 @@ weight: 10
 To get unsuccessful HTTP responses encountered while loading a page:
 
 ```go
-requests, err := browsershot.URL("https://example.com").FailedRequests(ctx)
+func failedRequests(ctx context.Context) error {
+    requests, err := browsershot.URL("https://example.com").FailedRequests(ctx)
+    if err != nil {
+        return err
+    }
+    fmt.Println(requests)
+    return nil
+}
 ```
 
-Each result has `Status` and `URL`. A missing image may have status 404 and its image URL. Like PHP, this collection records HTTP responses outside 200 through 399, not every aborted request or transport failure.
+Each result has a `Status` and `URL`. For example, a missing image will have status 404 and the URL of that image.
