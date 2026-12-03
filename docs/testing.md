@@ -5,6 +5,13 @@ weight: 90
 
 Run `go test -race ./...` to execute the tests and examples. Run `go vet ./...` for static checks and `go mod tidy -diff` to check dependency metadata. Format code with `gofmt -w .`.
 
+For additional static checks, install Staticcheck and run it from the module root:
+
+```sh
+go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+staticcheck ./...
+```
+
 The browser integration tests require Node, Puppeteer and Chrome. They run in CI on Linux, macOS and Windows.
 
 ```sh

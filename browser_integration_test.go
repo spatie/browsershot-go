@@ -130,7 +130,7 @@ func TestBrowserHTTPAndPOST(t *testing.T) {
 			w.Header().Set("Content-Type", "text/javascript")
 			fmt.Fprintf(w, `window.assetMethod=%q;window.assetNavigation=%q`, r.Method, r.Header.Get("X-Navigation"))
 		case "/redirect":
-			http.Redirect(w, r, "/post", 302)
+			http.Redirect(w, r, "/post", http.StatusFound)
 		case "/missing":
 			http.Error(w, "missing", 404)
 		default:

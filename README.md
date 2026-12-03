@@ -57,7 +57,7 @@ go test -race ./...
 BROWSERSHOT_INTEGRATION=1 go test -race -count=1 ./...
 ```
 
-The integration suite launches Chrome. CI runs it on Linux, macOS and Windows. See [testing](docs/testing.md).
+The integration suite launches Chrome. CI runs it on Linux, macOS and Windows. Run `go vet ./...` and `staticcheck ./...` for static checks. See [testing](docs/testing.md) for tool installation and browser configuration.
 
 ## Changelog
 
