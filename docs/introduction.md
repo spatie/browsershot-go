@@ -8,19 +8,21 @@ The package can convert a webpage to an image or PDF. The conversion is done beh
 Here's a quick example:
 
 ```go
-err := browsershot.URL("https://example.com").Save(ctx, "example.png")
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").Save(ctx, "example.png")
+}
 ```
 
 It will save a PDF if the path passed to `Save` has a `pdf` extension.
 
 ```go
-err := browsershot.URL("https://example.com").Save(ctx, "example.pdf")
+return browsershot.URL("https://example.com").Save(ctx, "example.pdf")
 ```
 
 You can also use arbitrary HTML input. Replace `URL` with `HTML`:
 
 ```go
-err := browsershot.HTML("<h1>Hello world!</h1>").Save(ctx, "example.pdf")
+return browsershot.HTML("<h1>Hello world!</h1>").Save(ctx, "example.pdf")
 ```
 
 Browsershot can get the HTML after JavaScript has executed:
@@ -35,4 +37,4 @@ To retrieve the requests the page triggered:
 requests, err := browsershot.URL("https://example.com").TriggeredRequests(ctx)
 ```
 
-Examples assume `ctx := context.Background()` and the import `"github.com/spatie/browsershot-go"`. Check every returned error in your application. See [installation and setup](/docs/browsershot-go/v1/installation-setup), then [usage](/docs/browsershot-go/v1/usage/introduction).
+Import `context` and `github.com/spatie/browsershot-go`. The save examples return errors from a function. For methods that return data and an error, check the error before using the data. See [installation and setup](/docs/browsershot-go/v1/installation-setup), then [usage](/docs/browsershot-go/v1/usage/introduction).

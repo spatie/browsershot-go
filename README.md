@@ -33,12 +33,11 @@ import (
     "github.com/spatie/browsershot-go"
 )
 
-err := browsershot.URL("https://example.com").
-    WindowSize(1440, 900).
-    FullPage().
-    Save(context.Background(), "example.png")
-if err != nil {
-    return err
+func screenshot(ctx context.Context) error {
+    return browsershot.URL("https://example.com").
+        WindowSize(1440, 900).
+        FullPage().
+        Save(ctx, "example.png")
 }
 ```
 
