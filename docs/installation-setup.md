@@ -6,7 +6,7 @@ weight: 4
 This package can be installed through Go modules.
 
 ```sh
-go get github.com/spatie/browsershot-go@v0.1.0
+go get github.com/spatie/browsershot-go@v0.1.1
 npm install puppeteer
 ```
 
