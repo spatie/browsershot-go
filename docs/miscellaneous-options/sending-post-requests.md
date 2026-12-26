@@ -13,3 +13,5 @@ func screenshot(ctx context.Context) error {
 ```
 
 Pass unencoded fields. Browsershot sends them as `application/x-www-form-urlencoded` data.
+
+POST applies only to the initial main-frame request. Assets, frames and later navigations do not receive these fields. Chrome may repeat the POST after a 307 or 308 redirect to the same origin. Browsershot blocks a redirect that would repeat it on another origin. An upgrade from HTTP to HTTPS on the same hostname with default ports is allowed.

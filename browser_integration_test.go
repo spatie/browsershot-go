@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -17,7 +18,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -100,7 +103,13 @@ func TestBrowserInteractionsAndDiagnostics(t *testing.T) {
 		t.Fatalf("interaction = %q, %v", result, err)
 	}
 	messages, err := page.ConsoleMessages(ctx)
-	if err != nil || len(messages) != 1 || messages[0].Message != "hello browser" {
+	var logs []string
+	for _, message := range messages {
+		if message.Type == "log" {
+			logs = append(logs, message.Message)
+		}
+	}
+	if err != nil || len(logs) != 1 || logs[0] != "hello browser" {
 		t.Fatalf("console = %v, %v", messages, err)
 	}
 	errors, err := page.PageErrors(ctx)
@@ -269,16 +278,32 @@ func TestBrowserDevicesMediaAndBackground(t *testing.T) {
 
 func TestBrowserRemoteConnection(t *testing.T) {
 	page := browser(t).SetHTML("<h1>remote browser</h1>")
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	downloads := t.TempDir()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download" {
+			w.Header().Set("Content-Disposition", `attachment; filename="fixture.txt"`)
+			fmt.Fprint(w, "download fixture")
+			return
+		}
+		fmt.Fprint(w, `<a href="/download" download>download</a>`)
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "-e", `
 const p = require('puppeteer');
 (async () => {
-    const browser = await p.launch({headless:true, args:['--no-sandbox'], executablePath:process.env.BROWSERSHOT_CHROME_PATH || undefined});
+    const browser = await p.launch({headless:true, args:['--no-sandbox'], executablePath:process.env.BROWSERSHOT_CHROME_PATH || undefined,
+        downloadBehavior:{policy:'allow',downloadPath:process.env.BROWSERSHOT_TEST_DOWNLOADS}});
+    const [seed] = await browser.pages();
+    await seed.goto(process.env.BROWSERSHOT_TEST_URL);
+    await seed.setCookie({name:'session',value:'ambient',url:process.env.BROWSERSHOT_TEST_URL});
+    await seed.evaluate(() => localStorage.setItem('fixture','ambient'));
     console.log(browser.wsEndpoint());
     process.stdin.once('data', async () => { await browser.close(); process.exit(0); });
 })().catch(error => { console.error(error); process.exit(1); });`)
 	cmd.Env = os.Environ()
+	cmd.Env = append(cmd.Env, "BROWSERSHOT_TEST_URL="+server.URL, "BROWSERSHOT_TEST_DOWNLOADS="+downloads)
 	if path := os.Getenv("BROWSERSHOT_NODE_MODULE_PATH"); path != "" {
 		cmd.Env = append(cmd.Env, "NODE_PATH="+path)
 	}
@@ -305,6 +330,35 @@ const p = require('puppeteer');
 	if err != nil || !strings.Contains(result, "remote browser") {
 		t.Fatalf("remote rendering = %q, %v", result, err)
 	}
+	page.SetURL(server.URL)
+	var state string
+	if err := page.Evaluate(ctx, `document.cookie + (localStorage.getItem('fixture') || '')`, &state); err != nil || state != "" {
+		t.Fatalf("ambient remote state = %q, %v", state, err)
+	}
+	if err := page.UseCookies(map[string]string{"session": "explicit"}).Evaluate(ctx, `localStorage.setItem('fixture','render');document.cookie`, &state); err != nil || state != "session=explicit" {
+		t.Fatalf("explicit remote cookies = %q, %v", state, err)
+	}
+	page = browser(t).SetURL(server.URL).SetWSEndpoint(endpoint).ThrowOnRemoteConnectionError()
+	if err := page.Evaluate(ctx, `document.cookie + (localStorage.getItem('fixture') || '')`, &state); err != nil || state != "" {
+		t.Fatalf("state from previous render = %q, %v", state, err)
+	}
+	for _, allow := range []bool{false, true} {
+		page = browser(t).SetURL(server.URL).SetWSEndpoint(endpoint).ThrowOnRemoteConnectionError().Click("a").Delay(500 * time.Millisecond)
+		if allow {
+			page.SetOption("downloadBehavior", map[string]string{"policy": "allow", "downloadPath": downloads})
+		}
+		if _, err := page.BodyHTML(ctx); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(downloads, "fixture.txt"))
+		if (!allow && !errors.Is(err, os.ErrNotExist)) || (allow && (err != nil || string(data) != "download fixture")) {
+			t.Fatalf("remote download allow=%t, data=%q, %v", allow, data, err)
+		}
+	}
+	page = browser(t).SetHTML("<p>remote cleanup</p>").SetWSEndpoint(endpoint).ThrowOnRemoteConnectionError().Select(".missing")
+	if _, err := page.Screenshot(ctx); !errors.Is(err, browsershot.ErrElementNotFound) {
+		t.Fatalf("remote failed render = %v", err)
+	}
 	parsed, err := url.Parse(endpoint)
 	if err != nil {
 		t.Fatal(err)
@@ -316,6 +370,15 @@ const p = require('puppeteer');
 	defer response.Body.Close()
 	if response.StatusCode != 200 {
 		t.Fatalf("remote browser status = %d", response.StatusCode)
+	}
+	targets, err := http.Get("http://" + parsed.Host + "/json/list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer targets.Body.Close()
+	var pages []struct{ URL string }
+	if err := json.NewDecoder(targets.Body).Decode(&pages); err != nil || len(pages) != 1 || pages[0].URL != server.URL+"/" {
+		t.Fatalf("remote targets after cleanup = %v, %v", pages, err)
 	}
 }
 
@@ -338,5 +401,308 @@ func TestBrowserProcessConfiguration(t *testing.T) {
 		SetNodeEnv(map[string]string{"BROWSERSHOT_TEST_VALUE": want}).BodyHTML(context.Background())
 	if err != nil || result != want {
 		t.Fatalf("custom runner/environment = %q, %v", result, err)
+	}
+}
+
+func TestBrowserOptionsTransport(t *testing.T) {
+	for _, file := range []bool{false, true} {
+		t.Run(fmt.Sprintf("file=%t", file), func(t *testing.T) {
+			page := browser(t)
+			dir := t.TempDir()
+			script := filepath.Join(dir, "runner.cjs")
+			if err := os.WriteFile(script, []byte(`
+const fs = require('fs');
+const path = require('path');
+const arg = process.argv[2];
+const input = arg === '-' ? 0 : new URL(arg.substring(3));
+const command = JSON.parse(fs.readFileSync(input));
+const dirs = fs.readdirSync(command.options.temp).filter(name => name.startsWith('browsershot-'));
+const privateDirs = dirs.every(name => (fs.statSync(path.join(command.options.temp, name)).mode & 0o077) === 0);
+const privateFile = arg === '-' || (fs.statSync(input).mode & 0o077) === 0;
+console.log(JSON.stringify({result: {argument:arg, value:command.options.value, privateDirs, privateFile}}));
+`), 0600); err != nil {
+				t.Fatal(err)
+			}
+			page.SetHTML("<p>transport</p>").SetCustomTempPath(dir).SetBinPath(script).
+				SetOption("temp", dir).SetOption("value", "render value")
+			if file {
+				page.WriteOptionsToFile()
+			}
+			var result struct {
+				Argument, Value          string
+				PrivateDirs, PrivateFile bool
+			}
+			if err := page.Evaluate(context.Background(), "null", &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.Value != "render value" || strings.Contains(result.Argument, "render value") || (!file && result.Argument != "-") || (file && !strings.HasPrefix(result.Argument, "-f file:")) {
+				t.Fatalf("transport = %+v", result)
+			}
+			if runtime.GOOS != "windows" && (!result.PrivateDirs || !result.PrivateFile) {
+				t.Fatalf("temporary permissions = %+v", result)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil || len(entries) != 1 || entries[0].Name() != "runner.cjs" {
+				t.Fatalf("temporary cleanup = %v, %v", entries, err)
+			}
+		})
+	}
+}
+
+func TestBrowserNavigationScope(t *testing.T) {
+	ctx := context.Background()
+	var otherHeader, otherAuth atomic.Bool
+	var otherPost atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Navigation") != "" {
+			otherHeader.Store(true)
+		}
+		if r.Header.Get("Authorization") != "" {
+			otherAuth.Store(true)
+		}
+		if r.Method == "POST" {
+			otherPost.Add(1)
+		}
+		if r.URL.Path == "/auth" && r.Header.Get("Authorization") == "" {
+			w.Header().Set("WWW-Authenticate", `Basic realm="fixture"`)
+			w.WriteHeader(401)
+			return
+		}
+		fmt.Fprint(w, "<body>other origin</body>")
+	}))
+	defer other.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/frames":
+			fmt.Fprintf(w, `<iframe src="/echo"></iframe><iframe src="%s/echo"></iframe><iframe src="%s/auth"></iframe>`, other.URL, other.URL)
+		case "/auth":
+			if _, _, ok := r.BasicAuth(); !ok {
+				w.Header().Set("WWW-Authenticate", `Basic realm="fixture"`)
+				w.WriteHeader(401)
+				return
+			}
+			fmt.Fprintf(w, `<body>authenticated<iframe src="%s/auth"></iframe></body>`, other.URL)
+		case "/same":
+			http.Redirect(w, r, "/echo", 307)
+		case "/other":
+			http.Redirect(w, r, other.URL+"/echo", 307)
+		case "/redirect":
+			http.Redirect(w, r, other.URL+"/echo", 302)
+		case "/click":
+			fmt.Fprint(w, `<a href="/echo">next</a>`)
+		default:
+			if err := r.ParseForm(); err != nil {
+				t.Error(err)
+			}
+			fmt.Fprintf(w, `<body>%s|%s|%s</body>`, r.Method, r.FormValue("field"), r.Header.Get("X-Navigation"))
+		}
+	}))
+	defer server.Close()
+
+	page := browser(t).SetURL(server.URL+"/frames").SetExtraNavigationHTTPHeaders(map[string]string{"X-Navigation": "render"}).Authenticate("fixture", "password")
+	var frame string
+	if err := page.Evaluate(ctx, `document.querySelector('iframe').contentDocument.body.textContent`, &frame); err != nil || frame != "GET||render" {
+		t.Fatalf("same-origin frame = %q, %v", frame, err)
+	}
+	for _, interception := range []bool{false, true} {
+		page = browser(t).SetURL(server.URL+"/auth").Authenticate("fixture", "password")
+		if interception {
+			page.SetExtraNavigationHTTPHeaders(map[string]string{"X-Navigation": "render"})
+		}
+		body, err := page.BodyHTML(ctx)
+		if err != nil || !strings.Contains(body, "authenticated") {
+			t.Fatalf("authentication with interception %t = %q, %v", interception, body, err)
+		}
+	}
+	for _, path := range []string{"/same", "/other", "/redirect", "/click"} {
+		page = browser(t).SetURL(server.URL + path).Post(map[string]string{"field": "raw + café"}).SetExtraNavigationHTTPHeaders(map[string]string{"X-Navigation": "render"})
+		if path == "/click" {
+			page.Click("a").WaitForFunction(`document.body.textContent.startsWith('GET|')`)
+		}
+		body, err := page.BodyHTML(ctx)
+		if path == "/other" {
+			if err == nil {
+				t.Fatal("cross-origin repeated POST was not stopped")
+			}
+		} else if err != nil {
+			t.Fatal(err)
+		} else if path == "/same" && !strings.Contains(body, "POST|raw + café|render") {
+			t.Fatalf("same-origin repeated POST = %q", body)
+		} else if path == "/click" && !strings.Contains(body, "GET||render") {
+			t.Fatalf("later navigation = %q", body)
+		}
+	}
+	if otherHeader.Load() || otherAuth.Load() || otherPost.Load() != 0 {
+		t.Fatalf("other origin received header=%t auth=%t posts=%d", otherHeader.Load(), otherAuth.Load(), otherPost.Load())
+	}
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Proxy-Authorization") != "Basic Zml4dHVyZTpwYXNzd29yZA==" {
+			w.Header().Set("Proxy-Authenticate", `Basic realm="proxy fixture"`)
+			w.WriteHeader(407)
+			return
+		}
+		fmt.Fprint(w, "<body>proxy authenticated</body>")
+	}))
+	defer proxy.Close()
+	page = browser(t).SetURL("http://fixture.test").SetProxyServer(proxy.URL).Authenticate("fixture", "password")
+	if body, err := page.BodyHTML(ctx); err != nil || !strings.Contains(body, "proxy authenticated") {
+		t.Fatalf("proxy authentication = %q, %v", body, err)
+	}
+}
+
+func TestBrowserRedirectAndDomainRules(t *testing.T) {
+	ctx := context.Background()
+	var visits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/script":
+			fmt.Fprint(w, `<p>original</p><script>location.replace('/destination')</script>`)
+		case "/meta":
+			fmt.Fprint(w, `<meta http-equiv="refresh" content="0;url=/destination"><p>original</p>`)
+		case "/http":
+			http.Redirect(w, r, "/destination", 302)
+		case "/link":
+			fmt.Fprint(w, `<a href="/destination">next</a>`)
+		case "/destination":
+			visits.Add(1)
+			fmt.Fprint(w, "destination")
+		default:
+			fmt.Fprint(w, "<p>original</p>")
+		}
+	}))
+	defer server.Close()
+	for _, path := range []string{"/script", "/meta", "/http"} {
+		page := browser(t).SetURL(server.URL + path).DisableRedirects().Delay(100 * time.Millisecond)
+		body, err := page.BodyHTML(ctx)
+		if path != "/http" && (err != nil || !strings.Contains(body, "original")) {
+			t.Fatalf("%s = %q, %v", path, body, err)
+		}
+		if path == "/http" && err == nil {
+			t.Fatal("HTTP redirect was not stopped")
+		}
+	}
+	if visits.Load() != 0 {
+		t.Fatalf("redirect destination visits = %d", visits.Load())
+	}
+	// A normal render still follows a page navigation.
+	if _, err := browser(t).SetURL(server.URL + "/script").Delay(100 * time.Millisecond).BodyHTML(ctx); err != nil || visits.Load() != 1 {
+		t.Fatalf("navigation control visits=%d, %v", visits.Load(), err)
+	}
+	if _, err := browser(t).SetURL(server.URL + "/link").DisableRedirects().Click("a").WaitForFunction(`document.body.textContent === 'destination'`).BodyHTML(ctx); err != nil || visits.Load() != 2 {
+		t.Fatalf("explicit click visits=%d, %v", visits.Load(), err)
+	}
+	for _, domain := range []string{"localhost", "LOCALHOST."} {
+		page := browser(t).SetURL(strings.Replace(server.URL, "127.0.0.1", "localhost.", 1)).BlockDomains([]string{domain})
+		if _, err := page.BodyHTML(ctx); err == nil {
+			t.Fatalf("domain %q was not blocked", domain)
+		}
+	}
+	var upgrades atomic.Int32
+	ws := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") == "websocket" {
+			upgrades.Add(1)
+		}
+		http.Error(w, "fixture endpoint", 400)
+	}))
+	defer ws.Close()
+	for _, blocked := range []bool{false, true} {
+		page := browser(t).SetURL(server.URL).AddScriptTag(map[string]string{"content": fmt.Sprintf(`window.wsDone=false;const ws=new WebSocket(%q);ws.onerror=()=>window.wsDone=true`, strings.Replace(strings.Replace(ws.URL, "http:", "ws:", 1), "127.0.0.1", "localhost.", 1))}).WaitForFunction("window.wsDone")
+		if blocked {
+			page.BlockDomains([]string{"LOCALHOST"})
+		}
+		if _, err := page.BodyHTML(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if upgrades.Load() != 1 {
+			t.Fatalf("WebSocket blocked=%t, upgrade requests=%d", blocked, upgrades.Load())
+		}
+	}
+}
+
+func TestBrowserSuppliedHTMLWindows(t *testing.T) {
+	ctx := context.Background()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/window" {
+			t.Error("new-window request reached the server")
+		}
+		w.WriteHeader(204)
+	}))
+	defer server.Close()
+	for _, headless := range []bool{false, true} {
+		for _, source := range []string{"html", "contentURL", "localAssets"} {
+			page := browser(t).SetOption("newHeadless", headless).SetHTML(fmt.Sprintf(`<button onclick='window.open(%q)'>open</button>`, server.URL+"/window")).Click("button").Delay(100 * time.Millisecond)
+			if source == "contentURL" {
+				page.SetContentURL(server.URL)
+			}
+			if source == "localAssets" {
+				page.AllowLocalFileAccess()
+			}
+			var closed bool
+			if err := page.Evaluate(ctx, `window.open('about:blank') === null`, &closed); err != nil || !closed {
+				t.Fatalf("supplied HTML source=%s newHeadless=%t, blocked=%t, %v", source, headless, closed, err)
+			}
+		}
+	}
+}
+
+func TestBrowserDiagnosticLimits(t *testing.T) {
+	page := browser(t).Timeout(60 * time.Second).SetHTML(`<script>window.done=false;Promise.all(Array.from({length:10005},(_,i)=>fetch('data:text/plain,'+i))).then(()=>window.done=true)</script>`).WaitForFunction("window.done")
+	if _, err := page.BodyHTML(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Output().Requests) != 10000 {
+		t.Fatalf("request entries = %d", len(page.Output().Requests))
+	}
+	page = browser(t).SetHTML(`<script>for(let i=0;i<40;i++) console.log('a'.repeat(99999)+'😀');setTimeout(()=>{throw new Error('e'.repeat(10010))},0)</script>`).Delay(100 * time.Millisecond)
+	if _, err := page.BodyHTML(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(page.Output().ConsoleMessages)
+	if err != nil || len(encoded) > 2*1024*1024+10001 || len(page.Output().ConsoleMessages) >= 40 {
+		t.Fatalf("console bytes=%d entries=%d, %v", len(encoded), len(page.Output().ConsoleMessages), err)
+	}
+	var found bool
+	for _, message := range page.Output().ConsoleMessages {
+		if message.Type == "log" {
+			found = true
+			if message.Message != strings.Repeat("a", 99999) {
+				t.Fatalf("console string length=%d", len(message.Message))
+			}
+		}
+	}
+	if !found || len(page.Output().PageErrors) != 1 || len(page.Output().PageErrors[0].Message) != 10000 {
+		t.Fatalf("diagnostic truncation: logs=%t errors=%v", found, page.Output().PageErrors)
+	}
+}
+
+func TestBrowserDownloadDefaults(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download" {
+			requests.Add(1)
+			w.Header().Set("Content-Disposition", `attachment; filename="fixture.txt"`)
+			fmt.Fprint(w, "download fixture")
+			return
+		}
+		fmt.Fprint(w, `<a href="/download" download>download</a>`)
+	}))
+	defer server.Close()
+	for _, allow := range []bool{false, true} {
+		home := t.TempDir()
+		downloads := filepath.Join(home, "Downloads")
+		page := browser(t).SetURL(server.URL).SetEnvironmentOptions(map[string]string{"HOME": home, "USERPROFILE": home}).Click("a").Delay(500 * time.Millisecond)
+		if allow {
+			page.SetOption("downloadBehavior", map[string]string{"policy": "allow", "downloadPath": downloads})
+		}
+		if _, err := page.BodyHTML(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(downloads, "fixture.txt"))
+		if (!allow && !errors.Is(err, os.ErrNotExist)) || (allow && (err != nil || string(data) != "download fixture")) {
+			t.Fatalf("local download allow=%t, data=%q, %v", allow, data, err)
+		}
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("download requests = %d", requests.Load())
 	}
 }

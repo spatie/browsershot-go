@@ -3,7 +3,7 @@ title: Writing options to a file
 weight: 25
 ---
 
-If your options are too large for the command line, you can write them to a temporary file instead:
+Options are sent through stdin by default, so their contents do not appear in process arguments and are not limited by command-line length. You can write them to a temporary file instead:
 
 ```go
 func screenshot(ctx context.Context) error {
@@ -11,4 +11,4 @@ func screenshot(ctx context.Context) error {
 }
 ```
 
-The temporary file is removed after execution.
+The temporary file is readable only by the current user on Unix, inside a private temporary directory. It is removed after execution. Custom scripts configured with `SetBinPath` must support stdin or this file argument format.
