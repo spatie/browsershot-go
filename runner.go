@@ -35,7 +35,7 @@ func (b *Browsershot) run(ctx context.Context, command Command) (Result, error) 
 	if err != nil {
 		return Result{}, err
 	}
-	argument := string(payload)
+	argument := "-"
 	if b.writeOptions {
 		path := filepath.Join(dir, "command.json")
 		if err := os.WriteFile(path, payload, 0600); err != nil {
@@ -58,6 +58,9 @@ func (b *Browsershot) run(ctx context.Context, command Command) (Result, error) 
 		}
 	}
 	cmd := exec.CommandContext(ctx, node, bin, argument)
+	if !b.writeOptions {
+		cmd.Stdin = bytes.NewReader(payload)
+	}
 	cmd.Env = os.Environ()
 	if b.includePath != "" {
 		cmd.Env = append(cmd.Env, "PATH="+os.ExpandEnv(b.includePath))

@@ -3,7 +3,7 @@ title: Requirements
 weight: 3
 ---
 
-This package requires Go 1.27 or higher, Node 22.12 or higher, the Puppeteer Node library v23 or higher, and Chrome. CI exercises Puppeteer 25 with Node 24. No PHP runtime is needed. Unlike the Rust port, this port retains the PHP package's Puppeteer backend.
+This package requires Go 1.27 or higher, Node 22.12 or higher, the Puppeteer Node library v23.9 or higher, and Chrome. CI exercises Puppeteer 25 with Node 24. Blocking WebSockets with `BlockDomains` requires Node 24 and Puppeteer 24.42 or higher, and does not work with remote Chrome. No PHP runtime is needed. Unlike the Rust port, this port retains the PHP package's Puppeteer backend.
 
 ### Installing Puppeteer on macOS
 
@@ -66,6 +66,8 @@ page := browsershot.HTML("Foo").SetNodeModulePath("/path/to/project/node_modules
 ### Custom binary path
 
 The browser script is embedded in the Go module. `SetBinPath` replaces it with your own script implementing the [Command and Result protocol](https://pkg.go.dev/github.com/spatie/browsershot-go). `WithRunner` replaces execution entirely.
+
+The default runner passes `-` as the script argument and writes the JSON `Command` to stdin. Custom scripts must read stdin when that argument is present. `WriteOptionsToFile` retains the `-f file://...` argument format.
 
 ```go
 page := browsershot.HTML("Foo").SetBinPath("/path/to/browser.cjs")

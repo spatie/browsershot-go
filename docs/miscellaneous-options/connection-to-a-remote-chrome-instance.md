@@ -15,3 +15,7 @@ func screenshot(ctx context.Context) error {
 If the instance cannot be reached, Browsershot falls back to launching Chrome locally. Call `ThrowOnRemoteConnectionError()` to return an error instead.
 
 You can also connect to a WebSocket endpoint using `SetWSEndpoint`.
+
+Each render creates a fresh browser context and closes it afterwards, including after a render error. It does not reuse cookies, storage or logins from the remote browser or previous renders. Pass cookies explicitly with `UseCookies`. Browsershot disconnects without closing the shared browser.
+
+Downloads are denied in the new context by default, even if the remote browser allows them. See [download behavior](/docs/browsershot-go/v1/miscellaneous-options/setting-an-arbirary-option#downloads).

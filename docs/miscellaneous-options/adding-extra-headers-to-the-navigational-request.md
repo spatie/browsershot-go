@@ -13,4 +13,6 @@ func screenshot(ctx context.Context) error {
 }
 ```
 
-These headers will not be added to the requests for external resources that make up the page.
+These headers apply only to navigation requests to the rendered origin, including its frames. They are not sent to another origin or added to asset requests. An upgrade from HTTP to HTTPS on the same hostname with default ports also receives them. A different subdomain or port does not.
+
+When supplying HTML, use `SetContentURL` to define the rendered origin. `SetExtraHTTPHeaders` still explicitly adds headers to every request.
