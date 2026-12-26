@@ -16,10 +16,10 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27+, Node 22.12+, Puppeteer 23+ and Chrome.
+Requires Go 1.27+, Node 22.12+, Puppeteer 23.9+ and Chrome.
 
 ```sh
-go get github.com/spatie/browsershot-go@v0.1.0
+go get github.com/spatie/browsershot-go@v0.1.1
 npm install puppeteer
 ```
 
